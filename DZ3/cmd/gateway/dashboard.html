@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ВышBuild · Сводка проверок</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #f5f6f3; color: #17241e; font: 16px/1.5 system-ui, sans-serif; }
+    main { max-width: 860px; padding: 48px 20px; margin: auto; }
+    h1 { font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.1; margin: 0 0 24px; }
+    h2 { font-size: 1.12rem; margin: 0; overflow-wrap: anywhere; }
+    form, header, .counts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    form { margin-bottom: 24px; }
+    label { font-weight: 600; }
+    input, button { font: inherit; padding: 9px 13px; border-radius: 6px; }
+    input { min-width: 0; border: 1px solid #acb6b0; background: #fff; }
+    button { border: 1px solid #184f39; color: #fff; background: #184f39; cursor: pointer; }
+    .counts { gap: 8px 18px; margin: 0 0 16px; }
+    article { background: #fff; border: 1px solid #dfe4df; border-radius: 8px; padding: 16px 18px; margin: 10px 0; }
+    article header { justify-content: space-between; }
+    small, .file { color: #4a6053; overflow-wrap: anywhere; }
+    .badge { padding: 3px 9px; border-radius: 5px; background: #fce5e2; color: #862618; font-weight: 650; }
+    .pass { background: #ddf0e2; color: #245c39; }
+    .pending { background: #fff1d2; color: #66440b; }
+    ul { padding-left: 20px; margin: 12px 0; }
+    a { color: #184f39; }
+    .error { color: #862618; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>ВышBuild</h1>
+  <form action="/dashboard" method="get">
+    <label for="assignment">Код задания</label>
+    <input id="assignment" name="assignment_id" value="{{.Assignment}}" placeholder="ДЗ-3" maxlength="64" required>
+    <button>Показать сводку</button>
+  </form>
+  {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+  {{with .Summary}}
+    <p class="counts"><strong>Отчётов {{.Total}}</strong><span>Успешных {{.Passed}}</span><span>Неуспешных {{.Failed}}</span>{{if not .PendingError}}<span>Ожидают проверки {{len .Pending}}</span>{{end}}</p>
+    {{if .PendingError}}<p class="error" role="alert">{{.PendingError}}</p>{{end}}
+    {{range .Pending}}
+    <article>
+      <header>
+        <h2>{{.Student}}</h2>
+        <span class="badge pending">Ожидает проверки</span>
+      </header>
+      <div class="file">{{.Filename}} · {{.Bytes}} байт</div>
+      <small>Принято {{.ReceivedAt.Format "02.01.2006 15:04 MST"}}</small>
+    </article>
+    {{end}}
+    {{range .Reports}}
+    <article>
+      <header>
+        <h2>{{.Student}}</h2>
+        {{if .Success}}<span class="badge pass">Проверка пройдена</span>{{else}}<span class="badge">Проверка не пройдена</span>{{end}}
+      </header>
+      <div class="file">{{.Filename}} · {{.Bytes}} байт</div>
+      <small>Проверено {{.CheckedAt.Format "02.01.2006 15:04 MST"}}</small>
+      <ul>{{range .Details}}<li>{{.}}</li>{{end}}</ul>
+      <a href="/reports/{{.ID}}">Открыть отчёт в JSON</a>
+    </article>
+    {{else}}<p>По этому заданию пока нет отчётов.</p>{{end}}
+  {{end}}
+</main>
+</body>
+</html>

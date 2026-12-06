@@ -1,0 +1,73 @@
+{
+  "info": {
+    "name": "ВышBuild",
+    "description": "Запустите Compose. Перед первым и вторым запросами выберите локальные файлы examples/hello.py и examples/README.txt в поле file. Запускайте запросы по порядку.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://127.0.0.1:8080" },
+    { "key": "assignment_id", "value": "dz-3" },
+    { "key": "submission_id", "value": "" },
+    { "key": "failed_submission_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Сдать исходник",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/submissions",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "student", "value": "Иван Петров", "type": "text" },
+            { "key": "assignment_id", "value": "{{assignment_id}}", "type": "text" },
+            { "key": "file", "type": "file", "src": "examples/hello.py" }
+          ]
+        }
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Сдача принята и проверка прошла', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().success).to.eql(true); });",
+        "if (pm.response.code === 201 || pm.response.json().submission_id) pm.collectionVariables.set('submission_id', pm.response.json().submission_id);"
+      ] }}]
+    },
+    {
+      "name": "2. Получить отрицательный отчёт",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/submissions",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "student", "value": "Мария Иванова", "type": "text" },
+            { "key": "assignment_id", "value": "{{assignment_id}}", "type": "text" },
+            { "key": "file", "type": "file", "src": "examples/README.txt" }
+          ]
+        }
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Сдача сохранена с отрицательным результатом', () => { pm.response.to.have.status(201); pm.expect(pm.response.json().success).to.eql(false); });",
+        "if (pm.response.code === 201) pm.collectionVariables.set('failed_submission_id', pm.response.json().submission_id);"
+      ] }}]
+    },
+    {
+      "name": "3. Посмотреть метаданные сдачи",
+      "request": { "method": "GET", "url": "{{base_url}}/submissions/{{submission_id}}" }
+    },
+    {
+      "name": "4. Открыть отчёт",
+      "request": { "method": "GET", "url": "{{base_url}}/reports/{{submission_id}}" }
+    },
+    {
+      "name": "5. Повторить анализ сохранённой сдачи",
+      "request": { "method": "POST", "url": "{{base_url}}/submissions/{{submission_id}}/analyze" }
+    },
+    {
+      "name": "6. Получить сводку по заданию",
+      "request": { "method": "GET", "url": "{{base_url}}/assignments/{{assignment_id}}/reports" }
+    },
+    {
+      "name": "7. Открыть страницу преподавателя",
+      "request": { "method": "GET", "url": "{{base_url}}/dashboard?assignment_id={{assignment_id}}" }
+    }
+  ]
+}
