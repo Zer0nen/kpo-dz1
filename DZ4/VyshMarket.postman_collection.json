@@ -1,0 +1,138 @@
+{
+  "info": {
+    "name": "ВышМаркет",
+    "description": "Запустите всю коллекцию по порядку в Collection Runner или Newman. Для каждого запуска создаётся новый пользователь. Все суммы в копейках. Из 10 000 спишутся только 3 500. Заказ на 12 000 будет отменён. Если отправляете запросы вручную, повторяйте шаг 6, пока оба заказа не выйдут из статуса NEW.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8080" },
+    { "key": "user_id", "value": "" },
+    { "key": "first_id", "value": "" },
+    { "key": "second_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Открыть счёт",
+      "request": { "method": "POST", "url": "{{base_url}}/accounts?user_id={{user_id}}" },
+      "event": [
+        { "listen": "prerequest", "script": { "type": "text/javascript", "exec": [
+          "pm.collectionVariables.set('user_id', String(Date.now()));"
+        ] }},
+        { "listen": "test", "script": { "type": "text/javascript", "exec": [
+          "pm.test('Новый счёт пуст', () => {",
+          "  pm.response.to.have.status(201);",
+          "  pm.expect(pm.response.json()).to.include({user_id: Number(pm.collectionVariables.get('user_id')), balance: 0});",
+          "});"
+        ] }}
+      ]
+    },
+    {
+      "name": "2. Попробовать открыть второй счёт",
+      "request": { "method": "POST", "url": "{{base_url}}/accounts?user_id={{user_id}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Повторное создание запрещено', () => pm.response.to.have.status(409));"
+      ] }}]
+    },
+    {
+      "name": "3. Пополнить счёт на 100 рублей",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/accounts/top-up?user_id={{user_id}}",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"amount\": 10000}" }
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('На счёте 10 000 копеек', () => {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json().balance).to.equal(10000);",
+        "});"
+      ] }}]
+    },
+    {
+      "name": "4. Заказать ручку за 35 рублей",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/orders?user_id={{user_id}}",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"amount\": 3500, \"description\": \"Ручка\"}" }
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Первый заказ принят в обработку', () => {",
+        "  pm.response.to.have.status(202);",
+        "  const order = pm.response.json();",
+        "  pm.expect(order).to.include({status: 'NEW', amount: 3500, description: 'Ручка'});",
+        "  pm.expect(order.id).to.be.above(0);",
+        "  pm.collectionVariables.set('first_id', order.id);",
+        "});"
+      ] }}]
+    },
+    {
+      "name": "5. Заказать блокнот за 120 рублей",
+      "request": {
+        "method": "POST",
+        "url": "{{base_url}}/orders?user_id={{user_id}}",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\"amount\": 12000, \"description\": \"Блокнот\"}" }
+      },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Второй заказ тоже принят, оплату проверяет Payments', () => {",
+        "  pm.response.to.have.status(202);",
+        "  const order = pm.response.json();",
+        "  pm.expect(order).to.include({status: 'NEW', amount: 12000, description: 'Блокнот'});",
+        "  pm.expect(order.id).to.be.above(0);",
+        "  pm.collectionVariables.set('second_id', order.id);",
+        "  pm.collectionVariables.set('deadline', Date.now() + 15000);",
+        "});"
+      ] }}]
+    },
+    {
+      "name": "6. Получить список заказов и дождаться оплаты",
+      "request": { "method": "GET", "url": "{{base_url}}/orders?user_id={{user_id}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "const orders = pm.response.json();",
+        "const vars = pm.collectionVariables;",
+        "pm.test('В списке только два заказа этого пользователя', () => {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(orders.map(o => o.id)).to.eql([Number(vars.get('first_id')), Number(vars.get('second_id'))]);",
+        "  pm.expect(orders.every(o => o.user_id === Number(vars.get('user_id')))).to.be.true;",
+        "});",
+        "if (orders.some(o => o.status === 'NEW') && Date.now() < Number(vars.get('deadline'))) {",
+        "  pm.execution.setNextRequest(pm.info.requestName);",
+        "  setTimeout(() => {}, 400);",
+        "} else {",
+        "  pm.test('Оба заказа обработаны', () => pm.expect(orders.map(o => o.status)).to.eql(['FINISHED', 'CANCELLED']));",
+        "}"
+      ] }}]
+    },
+    {
+      "name": "7. Проверить оплату ручки",
+      "request": { "method": "GET", "url": "{{base_url}}/orders/{{first_id}}?user_id={{user_id}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Заказ на 35 рублей оплачен', () => {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json()).to.include({id: Number(pm.collectionVariables.get('first_id')), status: 'FINISHED', amount: 3500});",
+        "});"
+      ] }}]
+    },
+    {
+      "name": "8. Проверить отмену заказа блокнота",
+      "request": { "method": "GET", "url": "{{base_url}}/orders/{{second_id}}?user_id={{user_id}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('На 120 рублей не хватило денег', () => {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json()).to.include({id: Number(pm.collectionVariables.get('second_id')), status: 'CANCELLED', amount: 12000});",
+        "});"
+      ] }}]
+    },
+    {
+      "name": "9. Проверить остаток на счёте",
+      "request": { "method": "GET", "url": "{{base_url}}/accounts/balance?user_id={{user_id}}" },
+      "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": [
+        "pm.test('Списано ровно 35 рублей, осталось 65', () => {",
+        "  pm.response.to.have.status(200);",
+        "  pm.expect(pm.response.json()).to.include({user_id: Number(pm.collectionVariables.get('user_id')), balance: 6500});",
+        "});"
+      ] }}]
+    }
+  ]
+}

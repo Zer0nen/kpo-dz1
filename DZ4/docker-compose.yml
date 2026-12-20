@@ -1,0 +1,47 @@
+services:
+  gateway:
+    build:
+      context: .
+      args:
+        SERVICE: gateway
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ORDERS_URL: http://orders:8081
+      PAYMENTS_URL: http://payments:8082
+    depends_on: [orders, payments]
+
+  orders:
+    build:
+      context: .
+      args:
+        SERVICE: orders
+    environment:
+      DB_PATH: /data/orders.db
+      NATS_URL: nats://nats:4222
+    volumes:
+      - orders:/data
+    depends_on: [nats]
+
+  payments:
+    build:
+      context: .
+      args:
+        SERVICE: payments
+    environment:
+      DB_PATH: /data/payments.db
+      NATS_URL: nats://nats:4222
+    volumes:
+      - payments:/data
+    depends_on: [nats]
+
+  nats:
+    image: nats:2-alpine
+    command: ["-js", "-sd", "/data"]
+    volumes:
+      - broker:/data
+
+volumes:
+  orders:
+  payments:
+  broker:

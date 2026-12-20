@@ -1,0 +1,5 @@
+/bin/
+/*.db*
+/coverage.out
+/.vscode/
+/data/
